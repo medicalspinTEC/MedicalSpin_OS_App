@@ -20,13 +20,21 @@ function generateOSName(data: {
 
   if (razaoSocial && cnpj) {
     const dataFinalizacao = data.finalizedAt || new Date()
-    const dataStr = dataFinalizacao.toLocaleDateString("pt-BR").replace(/\//g, "-")
+    // Importante: especificar o timeZone explicitamente. O servidor roda em
+    // UTC, então sem isso o nome da OS saía 3h à frente do horário real de
+    // Brasília (America/Sao_Paulo).
+    const dataStr = dataFinalizacao
+      .toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })
+      .replace(/\//g, "-")
     // Adiciona hora e minuto para diferenciar OS do mesmo dia
-    const horaStr = dataFinalizacao.toLocaleTimeString("pt-BR", { 
-      hour: "2-digit", 
-      minute: "2-digit",
-      hour12: false 
-    }).replace(":", "h")
+    const horaStr = dataFinalizacao
+      .toLocaleTimeString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+      .replace(":", "h")
     const nomeFormatado = razaoSocial.replace(/\s+/g, "_").substring(0, 30)
     const cnpjFormatado = cnpj.replace(/[^\d]/g, "")
     return `OS_${nomeFormatado}_${cnpjFormatado}_${dataStr}_${horaStr}`
