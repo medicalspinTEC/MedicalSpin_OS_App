@@ -32,7 +32,7 @@ export default function VisualizarOSPage() {
   useEffect(() => {
     async function loadOS() {
       try {
-        const osData = await getOrdemServico(id)
+        const osData = await getOrdemServico(id, { comMidias: true })
         if (!osData) {
           toast({
             title: "Erro",
@@ -149,7 +149,7 @@ export default function VisualizarOSPage() {
         sucessoDrive = await enviarParaDrive(osAtualizada, imagensWebhook)
       }
 
-      await saveOrdemServico({ ...osAtualizada }, usuario ? {
+      await saveOrdemServico({ id: os.id, idUnico, status: "finalizada", finalizedAt: osAtualizada.finalizedAt }, usuario ? {
         id: usuario.id,
         nome: usuario.nome,
         departamentos: usuario.departamentos

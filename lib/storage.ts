@@ -131,7 +131,9 @@ export interface OrdemServico {
     nomeRecebedor: string
   }
 
-  midias: {
+  // Opcional: por padrão a OS é buscada sem mídias (ver getOrdemServico) para
+  // manter as etapas rápidas; fica undefined até ser carregada sob demanda.
+  midias?: {
     arquivos: string[]
   }
 }
@@ -301,6 +303,11 @@ export async function saveOrdemServico(
   os: Partial<OrdemServico> & { id?: string },
   usuario?: UsuarioOS
 ): Promise<OrdemServico> {
+  // Importante: `os` aqui deve conter apenas os campos que de fato mudaram
+  // (mais o id), e não a Ordem de Serviço inteira. Enviar só o delta evita
+  // reenviar fotos/vídeos (midias), peças e mão de obra que não mudaram na
+  // etapa atual — isso é o que fazia cada "Salvar e Avançar" do assistente
+  // de OS ficar lento.
   const payload = {
     ...os,
     usuarioResponsavel: usuario ? {
@@ -331,10 +338,20 @@ export async function saveOrdemServico(
   }
 }
 
-export async function getOrdemServico(id: string): Promise<OrdemServico | undefined> {
-  const res = await fetchNoCache(`/api/os/${id}`)
+export async function getOrdemServico(id: string, opts?: { comMidias?: boolean }): Promise<OrdemServico | undefined> {
+  // Por padrão NÃO traz `midias` (fotos/vídeos em base64), que é o campo mais
+  // pesado da OS e só é necessário na etapa 9 e na tela de visualização.
+  const url = opts?.comMidias ? `/api/os/${id}?midias=1` : `/api/os/${id}`
+  const res = await fetchNoCache(url)
   if (!res.ok) return undefined
   return res.json()
+}
+
+export async function getOrdemServicoMidias(id: string): Promise<{ arquivos: string[] }> {
+  const res = await fetchNoCache(`/api/os/${id}/midias`)
+  if (!res.ok) return { arquivos: [] }
+  const data = await res.json()
+  return data.midias || { arquivos: [] }
 }
 
 export async function deleteOrdemServico(id: string): Promise<void> {
@@ -342,21 +359,13 @@ export async function deleteOrdemServico(id: string): Promise<void> {
 }
 
 export async function finalizarOrdemServico(id: string, usuario?: UsuarioOS): Promise<void> {
-  const os = await getOrdemServico(id)
-  if (os) {
-    os.status = "finalizada"
-    os.finalizedAt = new Date().toISOString()
-    await saveOrdemServico(os, usuario)
-  }
+  // Envia só os campos que mudam (status/finalizedAt) — não precisa mais
+  // buscar a OS inteira antes só para reenviá-la de volta.
+  await saveOrdemServico({ id, status: "finalizada", finalizedAt: new Date().toISOString() }, usuario)
 }
 
 export async function fecharOrdemServico(id: string, usuario?: UsuarioOS): Promise<void> {
-  const os = await getOrdemServico(id)
-  if (os) {
-    os.status = "fechada"
-    os.finalizedAt = new Date().toISOString()
-    await saveOrdemServico(os, usuario)
-  }
+  await saveOrdemServico({ id, status: "fechada", finalizedAt: new Date().toISOString() }, usuario)
 }
 
 // Solicitações

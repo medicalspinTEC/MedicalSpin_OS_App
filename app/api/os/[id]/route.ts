@@ -147,9 +147,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   try {
     const { id } = await params
+    const { searchParams } = new URL(request.url)
+    // Por padrão NÃO traz `midias` (fotos/vídeos em base64) — é o campo mais
+    // pesado da OS e a maioria das telas (etapas 1-8, listagens, tela da
+    // solicitação vinculada) não precisa dele. Use ?midias=1 quando precisar
+    // (ex.: tela de visualização da OS finalizada).
+    const incluirMidias = searchParams.get("midias") === "1"
+
     const os = await prisma.ordemServico.findUnique({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        numero: true,
+        status: true,
+        currentStep: true,
+        createdAt: true,
+        updatedAt: true,
+        finalizedAt: true,
+        empresa: true,
+        motivo: true,
+        intervencao: true,
+        pendencias: true,
+        estadoEquipamento: true,
+        finalizacao: true,
+        ...(incluirMidias ? { midias: true } : {}),
         cliente: true,
         equipamento: true,
         pecas: true,
@@ -174,7 +195,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       // tabela pode não existir ainda
     }
 
-    return NextResponse.json({ ...mapOS(os), solicitacaoProtocolo, solicitacaoId }, { headers: noCacheHeaders })
+    return NextResponse.json({ ...mapOS(os as any), solicitacaoProtocolo, solicitacaoId }, { headers: noCacheHeaders })
   } catch (error) {
     console.error("Erro ao buscar ordem de serviço:", error)
     return NextResponse.json({ error: "Erro ao buscar ordem de serviço" }, { status: 500, headers: noCacheHeaders })
@@ -189,36 +210,55 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params
     const data = await request.json()
 
-    // Determinar a data de finalização
-    const isFinalizando = data.status === "finalizada" || data.status === "fechada"
-    const finalizedAt = isFinalizando ? new Date() : null
-
-    const numero = generateOSName({ ...data, finalizedAt })
-
-    // Buscar OS atual para verificar mudancas
+    // Buscar apenas os campos leves necessários para calcular o número da OS
+    // e para checar mudança de cliente — sem trazer `midias` (pode ser vários
+    // MB de fotos/vídeos), que não é usado aqui.
     const osAtual = await prisma.ordemServico.findUnique({
       where: { id },
-      select: { clienteId: true, status: true }
+      select: { clienteId: true, status: true, empresa: true, numero: true },
     })
+
+    if (!osAtual) {
+      return NextResponse.json({ error: "Ordem de serviço não encontrada" }, { status: 404, headers: noCacheHeaders })
+    }
+
+    // Determinar a data de finalização (só quando o status está de fato mudando nesta chamada)
+    const isFinalizando = data.status === "finalizada" || data.status === "fechada"
+    const finalizedAt = isFinalizando ? new Date() : undefined
+
+    // Usa os dados da empresa enviados nesta etapa, ou os já salvos, para gerar o nome da OS.
+    // A maioria das etapas (2 a 8) não envia `empresa`/`cliente`, então sem esse fallback
+    // o nome da OS seria recalculado com dados vazios a cada "Salvar".
+    const empresaParaNome = data.empresa ?? osAtual.empresa
+    const numero = generateOSName({
+      empresa: empresaParaNome,
+      cliente: data.cliente,
+      numero: osAtual.numero,
+      finalizedAt,
+    })
+
+    // Monta o update apenas com os campos que essa etapa realmente enviou.
+    // Etapas que não mexem em `midias`, `pecas` ou `mão de obra` não devem
+    // reescrever essas colunas — é isso que fazia cada etapa do assistente
+    // ficar lenta (reenviando fotos/vídeos e recriando linhas sem necessidade).
+    const updateData: Record<string, unknown> = { numero }
+    if (data.status !== undefined) updateData.status = data.status
+    if (data.currentStep !== undefined) updateData.currentStep = data.currentStep
+    if (isFinalizando) updateData.finalizedAt = finalizedAt
+    if (data.empresa !== undefined) updateData.empresa = data.empresa
+    if (data.cliente !== undefined) updateData.clienteId = data.cliente?.id || null
+    if (data.equipamento !== undefined) updateData.equipamentoId = data.equipamento?.id || null
+    if (data.motivo !== undefined) updateData.motivo = data.motivo
+    if (data.intervencao !== undefined) updateData.intervencao = data.intervencao
+    if (data.pendencias !== undefined) updateData.pendencias = data.pendencias
+    if (data.estadoEquipamento !== undefined) updateData.estadoEquipamento = data.estadoEquipamento
+    if (data.finalizacao !== undefined) updateData.finalizacao = data.finalizacao
+    if (data.midias !== undefined) updateData.midias = data.midias
 
     // Atualizar a OS
     const os = await prisma.ordemServico.update({
       where: { id },
-      data: {
-        numero,
-        status: data.status || "rascunho",
-        currentStep: data.currentStep || 1,
-        finalizedAt,
-        empresa: data.empresa || {},
-        clienteId: data.cliente?.id || null,
-        equipamentoId: data.equipamento?.id || null,
-        motivo: data.motivo || {},
-        intervencao: data.intervencao || {},
-        pendencias: data.pendencias || {},
-        estadoEquipamento: data.estadoEquipamento || {},
-        finalizacao: data.finalizacao || {},
-        midias: data.midias || {},
-      },
+      data: updateData,
       include: {
         cliente: true,
         equipamento: true,
@@ -266,43 +306,50 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     // Atualizar peças - deletar antigas e inserir novas
-    await prisma.peca.deleteMany({ where: { osId: id } })
-    if (data.pecas && data.pecas.length > 0) {
-      await prisma.peca.createMany({
-        data: data.pecas.map(
-          (p: {
-            nome: string
-            modeloRef?: string
-            numeroSerie?: string
-            observacoes?: string
-            quantidade: number
-            categoria: string
-            tipo?: string
-          }) => ({
-            osId: id,
-            nome: p.nome,
-            modeloRef: p.modeloRef || null,
-            numeroSerie: p.numeroSerie || null,
-            observacoes: p.observacoes || null,
-            quantidade: p.quantidade,
-            categoria: p.categoria,
-            tipo: p.tipo || "removida",
-          }),
-        ),
-      })
+    // (só quando esta etapa enviou `pecas` — evita deletar/recriar as linhas
+    // a cada save de outras etapas que não mexem em peças)
+    if (data.pecas !== undefined) {
+      await prisma.peca.deleteMany({ where: { osId: id } })
+      if (data.pecas.length > 0) {
+        await prisma.peca.createMany({
+          data: data.pecas.map(
+            (p: {
+              nome: string
+              modeloRef?: string
+              numeroSerie?: string
+              observacoes?: string
+              quantidade: number
+              categoria: string
+              tipo?: string
+            }) => ({
+              osId: id,
+              nome: p.nome,
+              modeloRef: p.modeloRef || null,
+              numeroSerie: p.numeroSerie || null,
+              observacoes: p.observacoes || null,
+              quantidade: p.quantidade,
+              categoria: p.categoria,
+              tipo: p.tipo || "removida",
+            }),
+          ),
+        })
+      }
     }
 
     // Atualizar mão de obra - deletar antigas e inserir novas
-    await prisma.maoDeObra.deleteMany({ where: { osId: id } })
-    if (data.maoDeObra && data.maoDeObra.length > 0) {
-      await prisma.maoDeObra.createMany({
-        data: data.maoDeObra.map((m: { data: string; descricao: string; horas: number }) => ({
-          osId: id,
-          data: m.data,
-          descricao: m.descricao,
-          horas: m.horas,
-        })),
-      })
+    // (só quando esta etapa enviou `maoDeObra`)
+    if (data.maoDeObra !== undefined) {
+      await prisma.maoDeObra.deleteMany({ where: { osId: id } })
+      if (data.maoDeObra.length > 0) {
+        await prisma.maoDeObra.createMany({
+          data: data.maoDeObra.map((m: { data: string; descricao: string; horas: number }) => ({
+            osId: id,
+            data: m.data,
+            descricao: m.descricao,
+            horas: m.horas,
+          })),
+        })
+      }
     }
 
     // Quando OS e finalizada, marcar solicitacoes vinculadas como finalizadas

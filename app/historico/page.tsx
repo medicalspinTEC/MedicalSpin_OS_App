@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { getOSHistorico, deleteOrdemServico, type OrdemServico, getOSFinalizadas } from "@/lib/storage"
+import { getOSHistorico, deleteOrdemServico, getOrdemServico, type OrdemServico, getOSFinalizadas } from "@/lib/storage"
 import { FileText, Search, Eye, Trash2, Download, Loader2, Mail, Pencil } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -90,7 +90,10 @@ export default function HistoricoPage() {
   const handleBaixar = async (os: OrdemServico) => {
     setBaixandoPdf(os.id)
     try {
-      await baixarPdfOS(os)
+      // A OS na lista vem sem as fotos (carregamento leve) — busca a versão
+      // completa só agora, no momento em que o PDF realmente precisa delas.
+      const osCompleta = await getOrdemServico(os.id, { comMidias: true })
+      await baixarPdfOS(osCompleta || os)
       toast({
         title: "Download iniciado",
         description: "O PDF da OS esta sendo baixado.",
@@ -107,9 +110,19 @@ export default function HistoricoPage() {
     }
   }
 
-  const handleAbrirEmailModal = (os: OrdemServico) => {
-    setEmailModalOS(os)
-    setEmailModalOpen(true)
+  const [emailModalLoadingId, setEmailModalLoadingId] = useState<string | null>(null)
+
+  const handleAbrirEmailModal = async (os: OrdemServico) => {
+    setEmailModalLoadingId(os.id)
+    try {
+      // A OS da lista vem sem fotos; o modal precisa delas para o preview
+      // e para o botão "Baixar PDF".
+      const osCompleta = await getOrdemServico(os.id, { comMidias: true })
+      setEmailModalOS(osCompleta || os)
+      setEmailModalOpen(true)
+    } finally {
+      setEmailModalLoadingId(null)
+    }
   }
 
   const handleEnviarEmailFromModal = async (data: {
@@ -131,8 +144,12 @@ export default function HistoricoPage() {
     setEnviandoEmail(os.id)
 
     try {
+      // Idem ao download: busca a OS completa (com fotos) só na hora de
+      // gerar o PDF a ser anexado ao email.
+      const osCompleta = (await getOrdemServico(os.id, { comMidias: true })) || os
+
       // Gerar PDF localmente
-      const pdfBlob = await gerarPdfOS(os)
+      const pdfBlob = await gerarPdfOS(osCompleta)
       
       // Converter blob para base64 para envio
       const reader = new FileReader()
@@ -366,9 +383,9 @@ export default function HistoricoPage() {
                             size="sm"
                             className="flex-1 min-w-[80px] sm:flex-none bg-transparent text-xs sm:text-sm"
                             onClick={() => handleAbrirEmailModal(os)}
-                            disabled={enviandoEmail === os.id}
+                            disabled={enviandoEmail === os.id || emailModalLoadingId === os.id}
                           >
-                            {enviandoEmail === os.id ? (
+                            {enviandoEmail === os.id || emailModalLoadingId === os.id ? (
                               <Loader2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1 sm:mr-2 animate-spin" />
                             ) : (
                               <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1 sm:mr-2" />

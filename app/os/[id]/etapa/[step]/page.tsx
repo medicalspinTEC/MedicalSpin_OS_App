@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { useRouter, useParams } from "next/navigation"
-import { getOrdemServico, saveOrdemServico, finalizarOrdemServico, fecharOrdemServico, type OrdemServico } from "@/lib/storage"
+import { getOrdemServico, getOrdemServicoMidias, saveOrdemServico, type OrdemServico } from "@/lib/storage"
 import { OSStepIndicator } from "@/components/os/step-indicator"
 import { Step1DadosEmpresa } from "@/components/os/steps/step1-empresa"
 import { Step2DadosEquipamento } from "@/components/os/steps/step2-equipamento"
@@ -37,9 +37,12 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
   const stepDataRef = useRef<any>(null)
 
   useEffect(() => {
+    let cancelado = false
+
     async function loadOS() {
       setLoading(true)
       try {
+        // Busca "leve" (sem fotos/vídeos) para as etapas ficarem rápidas.
         const osData = await getOrdemServico(id)
         if (!osData) {
           toast({
@@ -50,6 +53,7 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
           router.push("/")
           return
         }
+        if (cancelado) return
         setOs(osData)
       } catch (error) {
         console.error("Erro ao carregar OS:", error)
@@ -59,19 +63,35 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
           variant: "destructive",
         })
       } finally {
-        setLoading(false)
+        if (!cancelado) setLoading(false)
+      }
+
+      // Carrega as mídias em segundo plano, sem bloquear a exibição das
+      // etapas 1-8 — só a etapa 9 (fotos) realmente precisa desse dado.
+      try {
+        const midias = await getOrdemServicoMidias(id)
+        if (!cancelado) {
+          setOs((prev) => (prev ? { ...prev, midias } : prev))
+        }
+      } catch (error) {
+        console.error("Erro ao carregar mídias da OS:", error)
       }
     }
+
     loadOS()
+    return () => {
+      cancelado = true
+    }
   }, [id])
 
   const handleSave = async (data: Partial<OrdemServico>, goToNext = false) => {
     if (!os) return
 
+    const novoStep = goToNext ? currentStep + 1 : currentStep
     const updatedOS = {
       ...os,
       ...data,
-      currentStep: goToNext ? currentStep + 1 : currentStep,
+      currentStep: novoStep,
     }
 
     // Preparar dados do usuario para associacao cliente-departamento
@@ -82,7 +102,10 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     } : undefined
 
     try {
-      await saveOrdemServico(updatedOS, usuarioOS)
+      // Envia só o que mudou nesta etapa (+ id/currentStep) em vez da OS
+      // inteira — evita reenviar fotos/vídeos, peças e mão de obra que essa
+      // etapa nem tocou.
+      await saveOrdemServico({ id: os.id, ...data, currentStep: novoStep }, usuarioOS)
       setOs(updatedOS)
 
       toast({
@@ -130,7 +153,7 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     } : undefined
 
     try {
-      await saveOrdemServico(updatedOS, usuarioOS)
+      await saveOrdemServico({ id: os.id, ...currentData, currentStep }, usuarioOS)
 
       toast({
         title: "Rascunho salvo!",
@@ -154,6 +177,8 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     const updatedOS = {
       ...os,
       ...data,
+      status: "finalizada" as const,
+      finalizedAt: new Date().toISOString(),
     }
 
     const usuarioOS = usuario ? {
@@ -163,8 +188,11 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     } : undefined
 
     try {
-      await saveOrdemServico(updatedOS, usuarioOS)
-      await finalizarOrdemServico(id, usuarioOS)
+      // Uma única chamada com os dados da etapa + status: evita um segundo
+      // PUT redundante e garante que o nome do engenheiro (finalizacao) chega
+      // junto da mudança de status para o histórico/notificações.
+      await saveOrdemServico({ id: os.id, ...data, status: "finalizada", finalizedAt: updatedOS.finalizedAt }, usuarioOS)
+      setOs(updatedOS)
 
       toast({
         title: "Sucesso!",
@@ -188,6 +216,8 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     const updatedOS = {
       ...os,
       ...data,
+      status: "fechada" as const,
+      finalizedAt: new Date().toISOString(),
     }
 
     const usuarioOS = usuario ? {
@@ -197,8 +227,7 @@ function OSEtapaPageClient({ id, step }: { id: string; step: string }) {
     } : undefined
 
     try {
-      await saveOrdemServico(updatedOS, usuarioOS)
-      await fecharOrdemServico(id, usuarioOS)
+      await saveOrdemServico({ id: os.id, ...data, status: "fechada", finalizedAt: updatedOS.finalizedAt }, usuarioOS)
 
       toast({
         title: "OS Fechada!",

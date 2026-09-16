@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, forwardRef, useImperativeHandle, useEffect } from "react"
+import { useState, forwardRef, useImperativeHandle, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -77,26 +77,38 @@ export const Step9Finalizacao = forwardRef(function Step9Finalizacao(
     nomeEngenheiro: os.finalizacao.nomeEngenheiro || "Julio Cesar",
     cftEngenheiro: os.finalizacao.cftEngenheiro || "2000103820",
   })
-  const [imagens, setImagens] = useState<ImagemArmazenada[]>(() => {
-    // Carregar imagens pre-existentes da OS (ex: vindas de solicitação do cliente)
-    if (os.midias?.arquivos && os.midias.arquivos.length > 0) {
-      return os.midias.arquivos
-        .filter((arq) => arq && arq.startsWith("data:image/"))
-        .map((arq, index) => {
-          const base64SemPrefixo = arq.split(",")[1] || ""
-          return {
-            nome: `foto-${index + 1}.jpg`,
-            preview: arq,
-            base64: base64SemPrefixo,
-            tamanho: Math.round((base64SemPrefixo.length * 3) / 4),
-          }
-        })
-    }
-    return []
-  })
+  const [imagens, setImagens] = useState<ImagemArmazenada[]>([])
+  const midiasCarregadasRef = useRef(false)
   const [isUploading, setIsUploading] = useState(false)
   const [isFinalizando, setIsFinalizando] = useState(false)
   const [isFechando, setIsFechando] = useState(false)
+
+  // Carrega as imagens pré-existentes da OS (ex: vindas de solicitação do
+  // cliente) assim que `os.midias` estiver disponível. As mídias podem
+  // chegar um pouco depois da montagem (carregadas em segundo plano pela
+  // página da etapa), então isso roda via efeito — não só na inicialização
+  // do estado — mas só uma vez, para não sobrescrever fotos que o usuário
+  // já tenha adicionado ou removido nesta sessão.
+  useEffect(() => {
+    if (midiasCarregadasRef.current) return
+    const arquivos = os.midias?.arquivos
+    if (arquivos && arquivos.length > 0) {
+      setImagens(
+        arquivos
+          .filter((arq) => arq && arq.startsWith("data:image/"))
+          .map((arq, index) => {
+            const base64SemPrefixo = arq.split(",")[1] || ""
+            return {
+              nome: `foto-${index + 1}.jpg`,
+              preview: arq,
+              base64: base64SemPrefixo,
+              tamanho: Math.round((base64SemPrefixo.length * 3) / 4),
+            }
+          }),
+      )
+      midiasCarregadasRef.current = true
+    }
+  }, [os.midias])
   
   // Verifica se todas as etapas de 1 a 8 estao completas
   const canFinalize = areSteps1to8Complete(os)
@@ -372,6 +384,11 @@ export const Step9Finalizacao = forwardRef(function Step9Finalizacao(
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="arquivos">Imagens ({imagens.length})</Label>
+              {os.midias === undefined && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Carregando fotos já anexadas...
+                </p>
+              )}
               <div className="flex items-center gap-2">
                 <Input
                   id="arquivos"
