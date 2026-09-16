@@ -9,7 +9,7 @@ const noCacheHeaders = {
 }
 
 function mapOS(
-  os: Awaited<ReturnType<typeof prisma.ordemServico.findUnique>> & {
+  os: Omit<Awaited<ReturnType<typeof prisma.ordemServico.findUnique>>, "midias"> & {
     cliente?: Awaited<ReturnType<typeof prisma.cliente.findUnique>> | null
     equipamento?: Awaited<ReturnType<typeof prisma.equipamento.findUnique>> | null
     pecas: Awaited<ReturnType<typeof prisma.peca.findMany>>
@@ -24,7 +24,9 @@ function mapOS(
   const pendencias = (os.pendencias as Record<string, string>) || {}
   const estadoEquipamento = (os.estadoEquipamento as Record<string, string>) || {}
   const finalizacao = (os.finalizacao as Record<string, string>) || {}
-  const midias = (os.midias as { arquivos?: string[] }) || {}
+  // Observação: midias (fotos/vídeos em base64) é intencionalmente omitido aqui.
+  // A listagem não usa esse campo e ele pode ser muito pesado por registro;
+  // ele é carregado sob demanda em /api/os/[id].
 
   return {
     id: os.id,
@@ -110,7 +112,7 @@ function mapOS(
       nomeRecebedor: finalizacao.nomeRecebedor || "",
     },
     midias: {
-      arquivos: midias.arquivos || [],
+      arquivos: [] as string[],
     },
   }
 }
@@ -139,7 +141,23 @@ export async function GET(request: Request) {
     const ordens = await prisma.ordemServico.findMany({
       where: Object.keys(where).length > 0 ? where : undefined,
       orderBy: { updatedAt: "desc" },
-      include: {
+      // select explícito (em vez de include) para NÃO trazer a coluna `midias`,
+      // que guarda fotos/vídeos em base64 e é a principal causa da lentidão
+      // ao carregar listas. Ela só é necessária na tela de detalhe da OS.
+      select: {
+        id: true,
+        numero: true,
+        status: true,
+        currentStep: true,
+        createdAt: true,
+        updatedAt: true,
+        finalizedAt: true,
+        empresa: true,
+        motivo: true,
+        intervencao: true,
+        pendencias: true,
+        estadoEquipamento: true,
+        finalizacao: true,
         cliente: true,
         equipamento: true,
         pecas: true,

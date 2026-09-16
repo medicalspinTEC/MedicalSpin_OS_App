@@ -17,7 +17,9 @@ function generateProtocolo(): string {
   return `SOL-${year}${month}${day}-${random}`
 }
 
-function mapSolicitacao(s: NonNullable<Awaited<ReturnType<typeof prisma.solicitacao.findUnique>>>) {
+function mapSolicitacaoList(
+  s: Omit<NonNullable<Awaited<ReturnType<typeof prisma.solicitacao.findUnique>>>, "midias">,
+) {
   return {
     id: s.id,
     protocolo: s.protocolo,
@@ -36,7 +38,9 @@ function mapSolicitacao(s: NonNullable<Awaited<ReturnType<typeof prisma.solicita
     descricaoProblema: s.descricaoProblema,
     urgencia: s.urgencia,
     ordemServicoId: s.ordemServicoId,
-    midias: (s.midias as Record<string, unknown>) || {},
+    // midias (fotos/vídeos em base64) é omitido de propósito na listagem —
+    // ver select abaixo. Carregado sob demanda em /api/solicitacoes/[id].
+    midias: {} as Record<string, unknown>,
     motivoCancelamento: s.motivoCancelamento || null,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
@@ -57,9 +61,33 @@ export async function GET(request: Request) {
     const solicitacoes = await prisma.solicitacao.findMany({
       where: statusList ? { status: { in: statusList } } : undefined,
       orderBy: { createdAt: "desc" },
+      // select explícito para NÃO trazer `midias` (base64 de fotos/vídeos)
+      // na listagem — mesma causa de lentidão do endpoint de OS.
+      select: {
+        id: true,
+        protocolo: true,
+        status: true,
+        nomeEmpresa: true,
+        cnpj: true,
+        nomeContato: true,
+        telefone: true,
+        email: true,
+        cidade: true,
+        uf: true,
+        tipoEquipamento: true,
+        fabricante: true,
+        modelo: true,
+        numeroSerie: true,
+        descricaoProblema: true,
+        urgencia: true,
+        ordemServicoId: true,
+        motivoCancelamento: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     })
 
-    return NextResponse.json(solicitacoes.map(mapSolicitacao), { headers: noCacheHeaders })
+    return NextResponse.json(solicitacoes.map(mapSolicitacaoList), { headers: noCacheHeaders })
   } catch (error) {
     console.error("Erro ao buscar solicitações:", error)
     return NextResponse.json({ error: "Erro ao buscar solicitações" }, { status: 500, headers: noCacheHeaders })
@@ -117,7 +145,7 @@ export async function POST(request: Request) {
       console.error("Erro ao registrar historico de status:", histError)
     }
 
-    return NextResponse.json(mapSolicitacao(solicitacao), { status: 201, headers: noCacheHeaders })
+    return NextResponse.json(mapSolicitacaoList(solicitacao), { status: 201, headers: noCacheHeaders })
   } catch (error) {
     console.error("Erro ao criar solicitação:", error)
     return NextResponse.json({ error: "Erro ao criar solicitação" }, { status: 500, headers: noCacheHeaders })
