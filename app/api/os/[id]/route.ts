@@ -178,7 +178,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         pendencias: true,
         estadoEquipamento: true,
         finalizacao: true,
-        ...(incluirMidias ? { midias: true } : {}),
+        ...(incluirMidias ? { midias: true, usuario: { select: { assinatura: true } } } : {}),
         cliente: true,
         equipamento: true,
         pecas: true,
@@ -203,7 +203,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       // tabela pode não existir ainda
     }
 
-    return NextResponse.json({ ...mapOS(os as any), solicitacaoProtocolo, solicitacaoId }, { headers: noCacheHeaders })
+    // Assinatura (rubrica) do usuário que criou a OS, usada no PDF (só com ?midias=1)
+    const assinaturaEngenheiro: string | null = (os as any).usuario?.assinatura || null
+
+    return NextResponse.json({ ...mapOS(os as any), assinaturaEngenheiro, solicitacaoProtocolo, solicitacaoId }, { headers: noCacheHeaders })
   } catch (error) {
     console.error("Erro ao buscar ordem de serviço:", error)
     return NextResponse.json({ error: "Erro ao buscar ordem de serviço" }, { status: 500, headers: noCacheHeaders })

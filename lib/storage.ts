@@ -136,6 +136,9 @@ export interface OrdemServico {
   midias?: {
     arquivos: string[]
   }
+
+  // Rubrica PNG do usuário que criou a OS (vem da API só junto com as mídias)
+  assinaturaEngenheiro?: string | null
 }
 
 // Clientes

@@ -132,6 +132,9 @@ model Usuario {
   // Preferencias de notificacao
   notifEmail    Boolean  @default(false) @map("notif_email")
   notifWhatsapp Boolean  @default(false) @map("notif_whatsapp")
+
+  // Assinatura/rubrica do usuario (PNG sem fundo, data URL) usada no PDF da OS
+  assinatura    String?  @db.Text
   
   departamentos        UsuarioDepartamento[]
   clientesResponsavel  ClienteDepartamento[]

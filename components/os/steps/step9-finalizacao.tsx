@@ -193,6 +193,17 @@ export const Step9Finalizacao = forwardRef(function Step9Finalizacao(
         finalizedAt: new Date().toISOString(),
       }
 
+      // Rubrica do usuário (a OS é carregada sem mídias/assinatura nesta etapa)
+      try {
+        const assRes = await fetch("/api/auth/assinatura", { credentials: "include", cache: "no-store" })
+        if (assRes.ok) {
+          const assData = await assRes.json()
+          osAtualizada.assinaturaEngenheiro = assData.assinatura || null
+        }
+      } catch {
+        // sem assinatura: o PDF sai só com a linha
+      }
+
       // Busca configuração para verificar se deve enviar ao Drive
       let enviarDrive = true
       try {

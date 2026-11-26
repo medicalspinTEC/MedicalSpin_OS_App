@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Home, FileText, Users, History, Moon, Sun, LogOut, User, Menu, BookOpen, Mail, Shield, Inbox, MessageCircle, Bell, Phone, Pencil, Check, X } from "lucide-react"
+import { Home, FileText, Users, History, Moon, Sun, LogOut, User, Menu, BookOpen, Mail, Shield, Inbox, MessageCircle, Bell, Phone, Pencil, Check, X, PenLine } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { useAuth } from "@/components/auth-provider"
 import { useState } from "react"
@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { AssinaturaDialog } from "@/components/assinatura-dialog"
 
 
 export function AppHeader() {
@@ -31,6 +32,7 @@ export function AppHeader() {
   const [editEmail, setEditEmail] = useState("")
   const [editTelefone, setEditTelefone] = useState("")
   const [savingPerfil, setSavingPerfil] = useState(false)
+  const [assinaturaOpen, setAssinaturaOpen] = useState(false)
 
   const startEditingPerfil = () => {
     setEditEmail(usuario?.email || "")
@@ -243,6 +245,10 @@ export function AppHeader() {
                     <DropdownMenuSeparator />
                   </>
                 )}
+                <DropdownMenuItem onSelect={() => setAssinaturaOpen(true)} className="cursor-pointer">
+                  <PenLine className="h-4 w-4 mr-2" />
+                  Assinatura
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild className="cursor-pointer">
                   <Link href="/ajuda">
                     <BookOpen className="h-4 w-4 mr-2" />
@@ -408,6 +414,17 @@ export function AppHeader() {
                       </Button>
                     ))}
                     <Button
+                      variant="ghost"
+                      className="justify-start"
+                      onClick={() => {
+                        setMobileMenuOpen(false)
+                        setAssinaturaOpen(true)
+                      }}
+                    >
+                      <PenLine className="h-4 w-4 mr-2" />
+                      Assinatura
+                    </Button>
+                    <Button
                       asChild
                       variant={pathname === "/ajuda" ? "secondary" : "ghost"}
                       className="justify-start"
@@ -451,6 +468,7 @@ export function AppHeader() {
           </div>
         </div>
       </div>
+      <AssinaturaDialog open={assinaturaOpen} onOpenChange={setAssinaturaOpen} />
     </header>
   )
 }
