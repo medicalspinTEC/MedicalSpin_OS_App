@@ -6,7 +6,7 @@ import { gerarPdfOS } from "./pdf-generator"
 import { gerarDocxOS } from "./docx-generator"
 
 const WEBHOOK_DRIVE_URL =
-  "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/04e9a827-45c4-4c4b-805f-c892acc06d99"
+  "https://n8n.medicalspin.com.br/webhook/04e9a827-45c4-4c4b-805f-c892acc06d99"
 
 export interface DriveWebhookPayload {
   os: {

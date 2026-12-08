@@ -1,5 +1,5 @@
 const WEBHOOK_NOTIFICACAO_URL =
-  "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/notificacao"
+  "https://n8n.medicalspin.com.br/webhook/notificacao"
 
 export type CanalNotificacao = "email" | "whatsapp" | "email_e_whatsapp"
 

@@ -4,7 +4,7 @@ import type { OrdemServico } from "./storage"
 import heic2any from "heic2any"
 
 const WEBHOOK_URL =
-  "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/c419cbce-7e20-4472-bcd9-577c1903e22f"
+  "https://n8n.medicalspin.com.br/webhook/c419cbce-7e20-4472-bcd9-577c1903e22f"
 
 export interface ImagemWebhook {
   nome: string

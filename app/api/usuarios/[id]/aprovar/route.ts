@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { getCurrentUser } from "@/lib/auth"
 import { validateApiKey } from "@/lib/api-auth"
 
-const WEBHOOK_APROVACAO_URL = "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/b99c887c-0cda-4329-ba9e-aa31ebb32fd2"
+const WEBHOOK_APROVACAO_URL = "https://n8n.medicalspin.com.br/webhook/b99c887c-0cda-4329-ba9e-aa31ebb32fd2"
 
 export async function POST(
   request: Request,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { hashPassword } from "@/lib/auth"
 
-const WEBHOOK_REGISTRO_URL = "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/73836a3f-236a-4f76-8cbf-522c95c93db9"
+const WEBHOOK_REGISTRO_URL = "https://n8n.medicalspin.com.br/webhook/73836a3f-236a-4f76-8cbf-522c95c93db9"
 
 export async function POST(request: Request) {
   try {

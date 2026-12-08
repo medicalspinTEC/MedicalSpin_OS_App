@@ -55,7 +55,7 @@ export default function HistoricoPage() {
       try {
         // Envia webhook de exclusão (não bloqueia a exclusão local)
         fetch(
-          "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/40aa4c15-e9ff-4960-a1ee-94a8b6fdf64b",
+          "https://n8n.medicalspin.com.br/webhook/40aa4c15-e9ff-4960-a1ee-94a8b6fdf64b",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -164,7 +164,7 @@ export default function HistoricoPage() {
 
       // Enviar email com PDF anexado
       const response = await fetch(
-        "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/6c58efc2-699c-4c59-8be2-2b7169900363",
+        "https://n8n.medicalspin.com.br/webhook/6c58efc2-699c-4c59-8be2-2b7169900363",
         {
           method: "POST",
           headers: {

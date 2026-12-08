@@ -1,5 +1,5 @@
 // Webhook para notificar novas solicitações
-const WEBHOOK_URL = "https://n8n-www4kggggc4c8k8ow4w8g4g0.95.217.164.173.sslip.io/webhook/21deb1c6-29b4-4324-9f80-fc1ec485f365"
+const WEBHOOK_URL = "https://n8n.medicalspin.com.br/webhook/21deb1c6-29b4-4324-9f80-fc1ec485f365"
 
 export interface UsuarioNotificacao {
   id: string
